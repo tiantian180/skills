@@ -137,6 +137,23 @@ window.ARTICLE_DATA.sections = [
 - **JS 模板字符串（反引号 `` ` ``）内绝对禁止嵌套反引号**！Markdown code 标记 `` `xxx` `` 必须转为 `<code>xxx</code>`
 - 每次生成后必须用 Node 验证：`node -e "global.window={}; require('./data.js'); ..."`
 
+### ⚠️ 媒体资源完整性（P0 级）
+
+**原文中的每一张图片和每一个视频都必须转为对应的段落对象，插入到与原文相同的位置。**
+
+遗漏媒体资源是最常见的 agent 错误。生成 sections 时，务必按以下流程处理原文中的每个元素：
+
+| 原文元素 | 处理方式 |
+|---------|---------|
+| `![alt](url)` | → `{ id: "img-N", type: "image", src: url, alt_en: alt, alt_zh: "中文翻译" }` |
+| `<video src="url">` | → `{ id: "vid-N", type: "video", src: url }` |
+| `<iframe>` (YouTube 等) | → `{ id: "vid-N", type: "video", src: 提取的嵌入 URL }` |
+| ` ``` code ``` ` | → `{ id: "code-N", type: "code", lang: "...", code: "..." }` |
+| `---` | → `{ id: "hr-N", type: "hr" }` |
+| 普通文本段落 | → `{ id: "pN", en_html: "...", zh_html: "..." }` |
+
+**验收标准**：生成完成后，`type: "image"` 的数量必须等于原文中 `![]()` 的数量；`type: "video"` 的数量必须等于原文中视频标记的数量。不一致则必须修复。
+
 ## 3. `data-explanations.js` — 大白话解释
 
 ```js

@@ -27,11 +27,15 @@ version: "1.0.0"
 
 当用户提供一篇文章（URL / 文件路径 / 粘贴文本）并要求精读时：
 
-### Phase 1：获取原文
+### Phase 1：获取原文 & 媒体清单
 1. 如果是 URL → `curl` 下载 raw 文本保存为 `original.md`（优先 raw 链接，如 `raw.githubusercontent.com`）
 2. 如果 curl 失败或是渲染页 → `web_fetch` 抓取
 3. 如果是本地文件 → 直接读取
 4. **校验**：确保拿到的是完整原文（非摘要），包含所有章节
+5. **⚠️ 媒体清单（必须）**：扫描原文，列出所有图片和视频，记录数量和位置。具体做法：
+   - 统计 `![](url)` 图片标记数量和每张图的 alt 文本
+   - 统计 `<video>`、`<iframe>`、YouTube/Bilibili 嵌入等视频标记
+   - 将统计结果作为 **Phase 4 的验收标准**——生成的 data-sections.js 中 `type: "image"` 和 `type: "video"` 段落数量必须与此一致
 
 ### Phase 2：分析 & 搜索资料
 1. 通读全文，识别所有**专有名词、缩写、API 名、框架名、新概念、品牌名**
@@ -53,7 +57,27 @@ version: "1.0.0"
 **关键约束**：
 - JS 模板字符串（反引号）内**禁止嵌套反引号**！原文中的 markdown code（`` `xxx` ``）必须转为 `<code>xxx</code>`
 - 中文译文必须使用**全角标点**（，。：；？！""）
-- 每次生成后**必须用 Node 验证语法**：`node -e "global.window={}; require('./data.js'); require('./data-sections.js'); require('./data-explanations.js'); console.log('OK')"`
+- **⚠️ 媒体完整性**：原文中每一张图片必须对应一个 `type: "image"` 段落，每一个视频必须对应一个 `type: "video"` 段落，**插入位置必须与原文一致**。禁止遗漏任何媒体资源。
+- 每次生成后**必须运行验证脚本**（语法 + 媒体计数）：
+```bash
+node -e "
+  global.window={};
+  require('./data.js');
+  require('./data-sections.js');
+  require('./data-explanations.js');
+  let imgs=0, vids=0, codes=0;
+  window.ARTICLE_DATA.sections.forEach(s=>s.paragraphs.forEach(p=>{
+    if(p.type==='image') imgs++;
+    if(p.type==='video') vids++;
+    if(p.type==='code') codes++;
+  }));
+  console.log('OK sections:', window.ARTICLE_DATA.sections.length,
+    'images:', imgs, 'videos:', vids, 'code-blocks:', codes,
+    'explanations:', window.ARTICLE_DATA.explanations.length,
+    'glossary:', Object.keys(window.ARTICLE_DATA.glossary).length);
+"
+```
+- **将输出的 images/videos 数量与 Phase 1 媒体清单核对**——如果不一致，必须修复后才能继续
 
 ### Phase 5：组装 HTML
 1. 把 `assets/template.html` 复制到输出目录
