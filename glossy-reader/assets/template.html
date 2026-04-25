@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="pageTitle">Deep Read</title>
+<style>
+/* ===== Theme tokens ===== */
+html[data-theme="dark"] {
+  --bg: #11151b;
+  --bg-elev: #171c24;
+  --bg-panel: #151b23;
+  --bg-card: #1b212b;
+  --surface: #232b37;
+  --border: #2a3240;
+  --border-soft: #1f2631;
+  --text: #e8eef5;
+  --text-dim: #9aa7ba;
+  --text-faint: #6a7689;
+  --accent: #ff6b9d;
+  --accent-2: #7aa7ff;
+  --accent-3: #63e6be;
+  --warning: #ffb454;
+  --term-line: #56627a;
+  --term-line-hover: #9ca8bb;
+  --bubble-bg: #141a22;
+  --code-bg: #0d1218;
+  --link-color: #7aa7ff;
+  --link-line: rgba(122,167,255,.25);
+  --shadow-lg: 0 20px 60px rgba(0,0,0,.55);
+}
+html[data-theme="light"] {
+  --bg: #fafaf7;
+  --bg-elev: #f3f2ec;
+  --bg-panel: #f6f5ef;
+  --bg-card: #ffffff;
+  --surface: #eeede6;
+  --border: #d9d6c8;
+  --border-soft: #e5e3d7;
+  --text: #222830;
+  --text-dim: #5a6474;
+  --text-faint: #8b93a1;
+  --accent: #d64b81;
+  --accent-2: #2463c7;
+  --accent-3: #1f8f6d;
+  --warning: #c9790a;
+  --term-line: #a0a8b5;
+  --term-line-hover: #4a5260;
+  --bubble-bg: #ffffff;
+  --code-bg: #f0ede3;
+  --link-color: #2463c7;
+  --link-line: rgba(36,99,199,.3);
+  --shadow-lg: 0 20px 60px rgba(0,0,0,.12);
+}
+
+:root {
+  --content-max: 920px;
+  --explain-w: 440px;
+  --gutter: 72px; /* left gutter reserves space for side-rail buttons */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 17px;
+  line-height: 1.78;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden; /* 顶层不滚,由内部 reader 和 panel 各自滚动 */
+  transition: background .3s, color .3s;
+}
+a {
+  color: var(--link-color);
+  text-decoration: none;
+  border-bottom: 1px solid var(--link-line);
+  transition: border-color .15s;
+  cursor: pointer;
+}
+a:hover { border-bottom-color: var(--link-color); }
+code {
+  font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  background: var(--code-bg);
+  padding: 2px 6px; border-radius: 4px;
+  font-size: 0.88em; color: var(--warning);
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  overflow-x: auto;
+  margin: 18px 0;
+}
+pre code { background: transparent; padding: 0; color: var(--text); font-size: 13.5px; line-height: 1.6; }
+img.article-img { width: 100%; height: auto; border-radius: 10px; margin: 22px 0 10px; border: 1px solid var(--border); display: block; cursor: zoom-in; transition: opacity .15s; }
+img.article-img:hover { opacity: 0.92; }
+
+/* === Image lightbox === */
+.lightbox {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.88);
+  display: none;
+  align-items: center; justify-content: center;
+  cursor: zoom-out;
+  animation: lbFade .2s ease-out;
+}
+.lightbox.open { display: flex; }
+@keyframes lbFade { from { opacity: 0; } to { opacity: 1; } }
+.lightbox img {
+  max-width: 92vw; max-height: 92vh;
+  border-radius: 8px;
+  box-shadow: 0 20px 80px rgba(0,0,0,.6);
+  cursor: default;
+}
+.lightbox-close {
+  position: absolute; top: 20px; right: 24px;
+  background: rgba(255,255,255,.12);
+  border: 0; color: #fff;
+  width: 36px; height: 36px; border-radius: 50%;
+  cursor: pointer; font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+}
+.lightbox-close:hover { background: rgba(255,255,255,.22); }
+.img-caption { font-size: 13px; color: var(--text-faint); text-align: center; margin: 0 0 22px; font-style: italic; }
+video.article-video { width: 100%; border-radius: 10px; margin: 18px 0; border: 1px solid var(--border); background: #000; }
+hr.article-hr { border: 0; border-top: 1px solid var(--border); margin: 32px 0; }
+
+/* ==== App shell ==== */
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==== Toolbar ==== */
+.toolbar {
+  flex-shrink: 0;
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border-soft);
+  padding: 10px 20px;
+  gap: 14px;
+}
+.toolbar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.tb-title {
+  font-size: 13px; color: var(--text-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 38ch;
+}
+.tb-title strong { color: var(--text-dim); }
+.toolbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.seg-control {
+  display: inline-flex;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+.seg-btn {
+  background: transparent; border: 0;
+  color: var(--text-dim);
+  font-size: 12.5px; padding: 5px 11px;
+  cursor: pointer; border-radius: 6px;
+  transition: all .15s;
+  font-family: inherit;
+}
+.seg-btn.active { background: var(--surface); color: var(--text); }
+.seg-btn:not(.active):hover { color: var(--text); }
+
+.tb-toggle {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.tb-toggle:hover { color: var(--text); border-color: var(--text-dim); }
+.tb-toggle.active {
+  background: var(--accent-3);
+  color: #0a1f18;
+  border-color: var(--accent-3);
+}
+html[data-theme="light"] .tb-toggle.active { color: #fff; }
+.tb-icon {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  width: 30px; height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all .15s;
+}
+.tb-icon:hover { color: var(--text); border-color: var(--text-dim); }
+
+/* ==== Shell: single-column, content centered, side panels float on top ==== */
+.shell {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+.shell::-webkit-scrollbar { width: 10px; }
+.shell::-webkit-scrollbar-track { background: transparent; }
+.shell::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+.shell::-webkit-scrollbar-thumb:hover { background: var(--term-line-hover); }
+
+.reader-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 36px 32px 120px;
+  position: relative; /* for rail buttons */
+}
+
+/* ==== Explain panel: fixed on the right, over the margin area ==== */
+.explain-panel {
+  position: fixed;
+  top: 50px;
+  right: 0;
+  width: 0;
+  height: calc(100vh - 50px);
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 30;
+  transition: width .25s cubic-bezier(.16,1,.3,1);
+}
+.shell.explain-open .explain-panel {
+  width: min(420px, 24vw);
+}
+/* Drag handle on the left edge of explain panel */
+.ep-resize {
+  position: absolute;
+  left: -4px; top: 0;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+  background: transparent;
+}
+.ep-resize:hover,
+.ep-resize.dragging {
+  background: var(--accent-3);
+  opacity: 0.4;
+}
+.ep-resize.dragging { opacity: 0.6; }
+
+/* ==== Hero ==== */
+.hero {
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 32px;
+}
+.hero-meta { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-faint); }
+.hero-meta .dot { color: var(--text-faint); }
+.hero-tag {
+  padding: 2px 9px; border-radius: 99px;
+  background: var(--bg-elev);
+  color: var(--accent-2);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+}
+h1.hero-title {
+  font-size: 32px; line-height: 1.3; margin: 6px 0 10px;
+  letter-spacing: -0.01em; font-weight: 700;
+  color: var(--text);
+}
+.hero-title-zh { font-size: 17px; color: var(--text-dim); font-weight: 500; margin-bottom: 18px; }
+.hero-author { font-size: 13.5px; color: var(--text-faint); }
+
+/* Collapsible info card */
+.info-card {
+  background: var(--bg-elev);
+  border-radius: 10px;
+  margin-top: 12px;
+  border-left: 3px solid var(--accent);
+  overflow: hidden;
+}
+.info-card + .info-card { margin-top: 8px; }
+.info-card.alt { border-left-color: var(--accent-2); }
+.info-card summary {
+  list-style: none;
+  padding: 12px 18px;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px;
+  color: var(--text-dim);
+  user-select: none;
+}
+.info-card summary::-webkit-details-marker { display: none; }
+.info-card summary .ic-label {
+  font-size: 11.5px;
+  color: var(--accent);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.info-card.alt summary .ic-label { color: var(--accent-2); }
+.info-card summary .ic-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.info-card summary .caret {
+  display: inline-block;
+  transition: transform .2s;
+  font-size: 10px;
+  color: var(--text-faint);
+}
+.info-card[open] summary .caret { transform: rotate(90deg); }
+.info-card .ic-body {
+  padding: 0 18px 18px;
+  font-size: 15px;
+  color: var(--text-dim);
+  line-height: 1.75;
+}
+.info-card .ic-body strong { color: var(--text); }
+
+/* ==== Section ==== */
+section.chapter { margin: 44px 0 0; scroll-margin-top: 20px; }
+h2.chapter-title {
+  font-size: 26px;
+  line-height: 1.35;
+  margin: 0 0 22px;
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+
+/* ==== Paragraph ==== */
+.para {
+  position: relative;
+  margin: 0 0 18px;
+  padding: 2px 42px 2px 0;
+  border-radius: 4px;
+}
+.para-body { color: var(--text); line-height: 1.85; }
+.para-body.en { font-family: Charter, "Source Serif Pro", Georgia, serif; font-size: 18px; line-height: 1.75; }
+
+/* ==== Left side-rail (per-paragraph buttons) ==== */
+.side-rail {
+  position: absolute;
+  left: -36px;
+  top: 2px;
+  width: 28px;
+  display: flex; flex-direction: column; gap: 4px;
+  opacity: 0;
+  transition: opacity .2s;
+  z-index: 5;
+}
+.para:hover .side-rail,
+.side-rail.has-active { opacity: 0.75; }
+.side-rail:hover { opacity: 1 !important; }
+.rail-btn {
+  width: 26px; height: 26px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-faint);
+  font-size: 11px;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all .15s;
+  padding: 0;
+  line-height: 1;
+}
+.rail-btn:hover { color: var(--text); border-color: var(--text-dim); background: var(--bg-card); }
+.rail-btn.active {
+  background: var(--accent-2);
+  color: #0a1628;
+  border-color: var(--accent-2);
+}
+html[data-theme="light"] .rail-btn.active { color: #fff; }
+
+/* Explanation indicator button — always visible on paragraphs that have explanations */
+.ex-indicator {
+  display: none;
+  position: absolute;
+  right: -32px; top: 4px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.5px solid var(--accent-3);
+  color: var(--accent-3);
+  font-size: 12px;
+  align-items: center; justify-content: center;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: all .15s;
+}
+.para.has-explain .ex-indicator { display: inline-flex; }
+.ex-indicator:hover {
+  opacity: 1;
+  background: var(--accent-3);
+  color: #0a1f18;
+  transform: scale(1.1);
+}
+html[data-theme="light"] .ex-indicator:hover { color: #fff; }
+.ex-indicator.active {
+  opacity: 1;
+  background: var(--accent-3);
+  color: #0a1f18;
+}
+html[data-theme="light"] .ex-indicator.active { color: #fff; }
+
+/* TLDR list tighter spacing */
+.tldr ul { margin: 6px 0 0; padding-left: 22px; }
+.tldr li { margin-bottom: 6px; }
+
+/* ==== Term (low-key underline, click to show) ==== */
+[data-term] {
+  cursor: pointer;
+  color: inherit;
+  border-bottom: 1px dotted var(--term-line);
+  padding-bottom: 1px;
+  transition: border-color .15s, color .15s;
+}
+[data-term]:hover { border-bottom-color: var(--term-line-hover); color: var(--text); }
+[data-term].active {
+  color: var(--accent-2);
+  border-bottom: 1px solid var(--accent-2);
+}
+
+/* ==== Link: hover to preview + confirm click to open ==== */
+a.external {
+  color: var(--link-color);
+  border-bottom: 1px dashed var(--link-line);
+}
+a.external:hover { border-bottom-color: var(--link-color); }
+a.external.confirm { background: rgba(122,167,255,.12); border-radius: 2px; padding: 0 2px; }
+
+/* ==== Floating bubbles (term / link preview / zh translation) ==== */
+.bubble {
+  position: fixed;
+  z-index: 100;
+  background: var(--bubble-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  font-size: 14px; line-height: 1.65;
+  color: var(--text);
+  opacity: 0; pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity .15s, transform .15s;
+}
+.bubble.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+.term-bubble { width: 340px; padding: 16px 18px; }
+.term-bubble .tb-term {
+  font-weight: 700; font-size: 15px;
+  color: var(--accent);
+  font-family: "SF Mono", Menlo, monospace;
+  word-break: break-all;
+  padding-right: 20px;
+}
+.term-bubble .tb-full { font-size: 12.5px; color: var(--text-faint); margin-top: 2px; }
+.term-bubble .tb-trans { font-size: 13.5px; color: var(--accent-3); margin-top: 4px; font-weight: 500; }
+.term-bubble .tb-section { margin-top: 12px; }
+.term-bubble .tb-label {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--text-faint); margin-bottom: 3px; font-weight: 600;
+}
+.term-bubble .tb-text { font-size: 13.5px; color: var(--text-dim); line-height: 1.7; }
+.term-bubble .tb-close, .bubble .tb-close {
+  position: absolute; top: 6px; right: 8px;
+  background: transparent; border: 0;
+  color: var(--text-faint); font-size: 16px; line-height: 1;
+  cursor: pointer; padding: 2px 6px;
+}
+.term-bubble .tb-close:hover { color: var(--text); }
+
+/* Link row inside bubble (when this text is both a term and a link) */
+.tb-link-divider {
+  height: 1px; background: var(--border-soft);
+  margin: 14px -18px 12px;
+}
+.tb-link-row {
+  display: flex; flex-direction: column; gap: 6px;
+}
+.tb-link-row .tb-link-label {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--text-faint); font-weight: 600;
+}
+.tb-link-row a.tb-link-go {
+  font-size: 12.5px;
+  color: var(--accent-2);
+  word-break: break-all;
+  font-family: "SF Mono", Menlo, monospace;
+  border-bottom: 1px dashed var(--link-line);
+  padding-bottom: 1px;
+}
+.tb-link-row a.tb-link-go:hover {
+  border-bottom-color: var(--accent-2);
+  color: var(--accent-2);
+}
+.tb-link-row .tb-link-hint {
+  font-size: 11px; color: var(--text-faint);
+}
+.tb-link-row .tb-link-hint .tb-kbd {
+  display: inline-block;
+  padding: 0px 5px; border: 1px solid var(--border); border-radius: 3px;
+  background: var(--bg-elev); font-size: 10.5px; color: var(--text-dim);
+  font-family: "SF Mono", Menlo, monospace;
+}
+
+/* Link bubble (click on plain link → show this with a clickable target) */
+.link-bubble { width: 340px; padding: 16px 18px; }
+.link-bubble .lb-hint {
+  font-size: 10.5px; color: var(--text-faint);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.link-bubble .lb-url {
+  font-size: 12.5px;
+  font-family: "SF Mono", Menlo, monospace;
+  color: var(--accent-2);
+  word-break: break-all;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--bg-card);
+  display: block;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed var(--link-line);
+  cursor: pointer;
+}
+.link-bubble .lb-url:hover { border-color: var(--accent-2); color: var(--accent-2); }
+.link-bubble .lb-action {
+  font-size: 11.5px; color: var(--text-faint);
+  line-height: 1.5;
+}
+.link-bubble .lb-action .tb-kbd {
+  display: inline-block;
+  padding: 0 5px; border: 1px solid var(--border); border-radius: 3px;
+  background: var(--bg-elev); font-size: 10.5px; color: var(--text-dim);
+  font-family: "SF Mono", Menlo, monospace;
+}
+
+/* Inline translation bubble — floating, draggable, user-controlled */
+.zh-float {
+  position: fixed;
+  z-index: 60;
+  /* width is set dynamically by JS to fill left gap */
+  max-width: 90vw;
+  min-width: 200px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-2);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: zhIn .2s ease-out;
+}
+@keyframes zhIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.zh-float-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 10px 6px 12px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-soft);
+  cursor: move;
+  user-select: none;
+}
+.zh-float-head .zh-label {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.zh-float-head .zh-label .zh-ref {
+  color: var(--accent-2);
+  margin-left: 6px;
+  font-family: "SF Mono", Menlo, monospace;
+  font-size: 10px;
+}
+.zh-float-close {
+  background: transparent; border: 0;
+  color: var(--text-faint);
+  width: 22px; height: 22px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px; line-height: 1;
+}
+.zh-float-close:hover { background: var(--surface); color: var(--text); }
+.zh-float-body {
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--text-dim);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.zh-float-body strong { color: var(--text); }
+.zh-float-body code { font-size: 0.86em; }
+
+/* ==== Explain panel internal layout ==== */
+.ep-head {
+  flex-shrink: 0;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--bg-panel);
+}
+.ep-head h3 {
+  margin: 0; font-size: 12.5px;
+  color: var(--accent-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.ep-close {
+  background: transparent; border: 0;
+  color: var(--text-faint);
+  font-size: 18px; cursor: pointer;
+  width: 26px; height: 26px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ep-close:hover { background: var(--surface); color: var(--text); }
+
+.ep-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 20px 80px;
+}
+.ep-body::-webkit-scrollbar { width: 8px; }
+.ep-body::-webkit-scrollbar-track { background: transparent; }
+.ep-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.ep-empty {
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 13px;
+  padding: 40px 10px;
+  line-height: 1.7;
+}
+.ep-empty .ep-empty-icon { font-size: 32px; opacity: 0.5; display: block; margin-bottom: 10px; }
+
+.ex-block {
+  padding: 18px 0 24px;
+  border-bottom: 1px dashed var(--border-soft);
+  animation: exIn .3s ease-out;
+}
+@keyframes exIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ex-block:last-child { border-bottom: 0; }
+.ex-title {
+  font-size: 16.5px;
+  color: var(--text);
+  margin: 0 0 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  display: flex; align-items: baseline; gap: 8px;
+}
+.ex-title::before { content: "💬"; font-size: 14px; }
+.ex-body-text {
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--text-dim);
+}
+.ex-body-text p { margin: 0 0 12px; }
+.ex-body-text p:last-child { margin-bottom: 0; }
+.ex-body-text strong { color: var(--text); }
+.ex-body-text em { color: var(--text); font-style: italic; }
+.ex-body-text ul, .ex-body-text ol { margin: 10px 0; padding-left: 22px; }
+.ex-body-text li { margin-bottom: 6px; }
+.ex-body-text code { font-size: 0.86em; background: var(--code-bg); color: var(--warning); padding: 1px 5px; border-radius: 3px; }
+.ex-body-text pre { margin: 10px 0; font-size: 12px; padding: 10px 12px; }
+.ex-anchor {
+  font-size: 11px; color: var(--text-faint);
+  margin-top: 14px;
+}
+.ex-anchor a { color: var(--text-faint); border-bottom: 1px dashed var(--border); }
+.ex-anchor a:hover { color: var(--accent-3); }
+
+/* ==== Footer ==== */
+.footer {
+  max-width: var(--content-max);
+  margin: 64px auto 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+  font-size: 13px; color: var(--text-faint);
+  text-align: center;
+}
+.footer a { color: var(--text-dim); }
+
+/* ==== Responsive ==== */
+@media (max-width: 1100px) {
+  :root { --content-max: 780px; }
+  .tb-title { max-width: 20ch; }
+}
+@media (max-width: 720px) {
+  .reader-inner { padding: 20px 16px 60px; }
+  .shell.explain-open .explain-panel { width: min(360px, 80vw); }
+  h1.hero-title { font-size: 24px; }
+  .term-bubble, .link-bubble { width: calc(100vw - 24px); max-width: 340px; }
+  .para { padding-right: 34px; padding-left: 32px; }
+  .side-rail { left: 0; }
+  .zh-float { min-width: 200px; max-width: calc(100vw - 24px); }
+  .tb-title { max-width: 14ch; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Toolbar -->
+  <header class="toolbar">
+    <div class="toolbar-left">
+      <div class="tb-title" id="tbTitle"></div>
+    </div>
+    <div class="toolbar-right">
+      <div class="seg-control" role="tablist" aria-label="Language">
+        <button class="seg-btn active" data-lang="source" id="btnSource"></button>
+        <button class="seg-btn" data-lang="target" id="btnTarget"></button>
+      </div>
+      <button class="tb-icon" id="toggleTheme" title="Toggle theme" aria-label="Toggle theme">🌙</button>
+      <button class="tb-toggle" id="toggleExplain" title="Toggle explanation panel">
+        <span>💬</span><span id="btnExplainLabel"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Shell -->
+  <!-- Shell: single scrolling column, side panels float on top of margins -->
+  <div class="shell" id="shell">
+
+    <!-- Article reader -->
+    <div class="reader-inner">
+      <div class="reader-inner">
+
+        <header class="hero">
+          <div class="hero-meta" id="heroMeta"></div>
+          <h1 class="hero-title" id="titleEn"></h1>
+          <div class="hero-title-zh" id="titleZh"></div>
+          <div class="hero-author" id="heroAuthor"></div>
+
+          <details class="info-card">
+            <summary>
+              <span class="caret">▶</span>
+              <span class="ic-label" id="icSummaryLabel"></span>
+              <span class="ic-hint ic-hint-text"></span>
+            </summary>
+            <div class="ic-body" id="heroSummary"></div>
+          </details>
+
+          <details class="info-card alt">
+            <summary>
+              <span class="caret">▶</span>
+              <span class="ic-label" id="icBgLabel"></span>
+              <span class="ic-hint ic-hint-text"></span>
+            </summary>
+            <div class="ic-body" id="heroBackground"></div>
+          </details>
+        </header>
+
+        <main id="mainContent"></main>
+
+        <footer class="footer">
+          <p><span id="footerSourceLabel"></span> <a id="sourceLink" target="_blank" class="external"></a></p>
+          <p style="margin-top: 6px;" id="footerNote"></p>
+        </footer>
+      </div>
+    <!-- / reader-inner -->
+
+    <!-- Explain panel: fixed overlay on the right margin -->
+    <aside class="explain-panel" id="explainPanel" aria-hidden="true">
+      <div class="ep-resize" id="epResize"></div>
+      <div class="ep-head">
+        <h3 id="epTitle"></h3>
+        <button class="ep-close" id="epClose" aria-label="Close">×</button>
+      </div>
+      <div class="ep-body" id="epBody"></div>
+    </aside>
+
+  </div>
+</div>
+
+<!-- Floating bubbles -->
+<div class="bubble term-bubble" id="termBubble" role="tooltip"></div>
+<div class="bubble link-bubble" id="linkBubble" role="tooltip"></div>
+
+<!-- Image lightbox -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" id="lightboxClose" aria-label="Close">×</button>
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<script src="data.js?v=15"></script>
+<script src="data-sections.js?v=15"></script>
+<script src="data-explanations.js?v=15"></script>
+<script>
+(function() {
+  const data = window.ARTICLE_DATA;
+  const ui = data.ui || {};
+  const hasTarget = !!data.meta.target_lang; // whether there's a translation
+
+  /* ============ Inject UI text from data.ui ============ */
+  document.title = ui.toolbar_title || 'Deep Read';
+  const _$ = id => document.getElementById(id);
+  _$('tbTitle').innerHTML = `<strong>${data.meta.title_source || ''}</strong> — ${ui.toolbar_title ? ui.toolbar_title.split('—').pop().trim() : 'Deep Read'}`;
+  _$('pageTitle').textContent = ui.toolbar_title || 'Deep Read';
+  _$('btnSource').textContent = ui.btn_source || 'Source';
+  if (hasTarget && _$('btnTarget')) {
+    _$('btnTarget').textContent = ui.btn_target || 'Translation';
+  } else if (_$('btnTarget')) {
+    _$('btnTarget').style.display = 'none'; // hide translation button when no target lang
+  }
+  _$('btnExplainLabel').textContent = (ui.btn_explain || '💬 Explain').replace('💬 ', '');
+  _$('icSummaryLabel').textContent = ui.hero_summary_label || 'Summary';
+  _$('icBgLabel').textContent = ui.hero_bg_label || 'Background';
+  document.querySelectorAll('.ic-hint-text').forEach(el => {
+    el.textContent = ui.hero_expand_hint || 'Click to expand';
+  });
+  _$('epTitle').textContent = ui.explain_title || '💬 Explain';
+  _$('footerSourceLabel').textContent = (ui.footer_source_label || 'Source') + ':';
+  _$('footerNote').textContent = ui.footer_note || 'Annotated reading · AI-assisted, for learning only';
+
+  /* ============ Hero ============ */
+  document.getElementById('titleEn').textContent = data.meta.title_source || data.meta.title_en || '';
+  document.getElementById('titleZh').textContent = data.meta.title_target || data.meta.title_zh || '';
+  document.getElementById('heroAuthor').innerHTML = `By ${data.meta.author} · ${data.meta.date}`;
+  document.getElementById('heroSummary').innerHTML = data.intro.summary;
+  document.getElementById('heroBackground').innerHTML = data.intro.background;
+  const srcLink = document.getElementById('sourceLink');
+  srcLink.href = data.meta.source;
+  srcLink.textContent = data.meta.source;
+
+  const hm = document.getElementById('heroMeta');
+  data.intro.tags.forEach(t => {
+    const el = document.createElement('span');
+    el.className = 'hero-tag';
+    el.textContent = t;
+    hm.appendChild(el);
+  });
+  hm.insertAdjacentHTML('beforeend', `<span class="dot">·</span><span>⏱ ${data.intro.read_time}</span><span class="dot">·</span><span>🎯 ${data.intro.level}</span>`);
+
+  /* ============ Explanation lookup ============ */
+  const exByAnchor = new Map();
+  (data.explanations || []).forEach(ex => {
+    if (!exByAnchor.has(ex.after_id)) exByAnchor.set(ex.after_id, []);
+    exByAnchor.get(ex.after_id).push(ex);
+  });
+  const exById = new Map((data.explanations || []).map(e => [e.id, e]));
+
+  /* ============ Render sections ============ */
+  const main = document.getElementById('mainContent');
+  const allParas = [];
+
+  data.sections.forEach(sec => {
+    const secEl = document.createElement('section');
+    secEl.className = 'chapter';
+    secEl.id = 'sec-' + sec.id;
+
+    if (sec.title_en) {
+      const h2 = document.createElement('h2');
+      h2.className = 'chapter-title';
+      h2.textContent = sec.title_en;
+      secEl.appendChild(h2);
+    }
+
+    sec.paragraphs.forEach(p => secEl.appendChild(renderPara(p)));
+    main.appendChild(secEl);
+  });
+
+  function renderPara(p) {
+    // Media & code: no translation
+    if (p.type === 'image') {
+      const wrap = document.createElement('div');
+      wrap.id = p.id;
+      wrap.style.position = 'relative';
+      const img = document.createElement('img');
+      img.className = 'article-img';
+      img.src = p.src;
+      img.alt = p.alt_en || '';
+      img.loading = 'lazy';
+      wrap.appendChild(img);
+      const cap = document.createElement('div');
+      cap.className = 'img-caption';
+      cap.dataset.en = p.alt_en || '';
+      cap.dataset.zh = p.alt_zh || p.alt_en || '';
+      cap.textContent = cap.dataset.en;
+      wrap.appendChild(cap);
+      attachIndicator(wrap, p.id);
+      return wrap;
+    }
+    if (p.type === 'video') {
+      const wrap = document.createElement('div');
+      wrap.id = p.id;
+      wrap.style.textAlign = 'center';
+      wrap.style.position = 'relative';
+      const v = document.createElement('video');
+      v.className = 'article-video';
+      v.src = p.src;
+      v.controls = true;
+      v.preload = 'metadata';
+      wrap.appendChild(v);
+      attachIndicator(wrap, p.id);
+      return wrap;
+    }
+    if (p.type === 'code') {
+      const wrap = document.createElement('div');
+      wrap.id = p.id;
+      wrap.style.position = 'relative';
+      const pre = document.createElement('pre');
+      const code = document.createElement('code');
+      if (p.lang) code.className = 'lang-' + p.lang;
+      code.textContent = p.code;
+      pre.appendChild(code);
+      wrap.appendChild(pre);
+      attachIndicator(wrap, p.id);
+      return wrap;
+    }
+    if (p.type === 'hr') {
+      const hr = document.createElement('hr');
+      hr.className = 'article-hr';
+      hr.id = p.id;
+      return hr;
+    }
+
+    // Normal paragraph
+    const div = document.createElement('div');
+    div.className = 'para';
+    div.id = p.id;
+    if (p.type === 'tldr') div.classList.add('tldr');
+    div.dataset.lang = 'source';
+
+    const body = document.createElement('div');
+    body.className = 'para-body source';
+    body.innerHTML = p.en_html;
+    div.appendChild(body);
+
+    // Side rail: vertical stack of per-paragraph buttons on the LEFT (outside content)
+    const rail = document.createElement('div');
+    rail.className = 'side-rail';
+
+    // Button A: language toggle (EN <-> 中文)
+    const langBtn = document.createElement('button');
+    langBtn.className = 'rail-btn rail-lang';
+    langBtn.type = 'button';
+    langBtn.textContent = ui.rail_lang_to_target || '译';
+    langBtn.title = 'Toggle language';
+    langBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = div.dataset.lang === 'en' ? 'zh' : 'en';
+      applyParaLang(div, p, next);
+      langBtn.textContent = next === 'source' ? (ui.rail_lang_to_target || '译') : (ui.rail_lang_to_source || 'EN');
+      langBtn.classList.toggle('active', next === 'zh');
+    });
+    rail.appendChild(langBtn);
+
+    // Button B: parallel translation bubble (toggle persistent floating zh bubble)
+    const zhBtn = document.createElement('button');
+    zhBtn.className = 'rail-btn rail-zh';
+    zhBtn.type = 'button';
+    zhBtn.textContent = '⇆';
+    zhBtn.title = ui.rail_parallel || '⇆';
+    zhBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleZhFloat(p, div, zhBtn, rail);
+    });
+    rail.appendChild(zhBtn);
+
+    div.appendChild(rail);
+
+    attachIndicator(div, p.id);
+    allParas.push({ id: p.id, el: div, data: p });
+    return div;
+  }
+
+  function attachIndicator(el, paraId) {
+    if (!exByAnchor.has(paraId)) return;
+    el.classList.add('has-explain');
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    const btn = document.createElement('button');
+    btn.className = 'ex-indicator';
+    btn.type = 'button';
+    btn.textContent = '💬';
+    btn.title = ui.btn_explain || 'Explain';
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // Deactivate previous
+      document.querySelectorAll('.ex-indicator.active').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const firstEx = exByAnchor.get(paraId)[0];
+      openExplain(firstEx.id, null);
+    });
+    el.appendChild(btn);
+  }
+
+  function applyParaLang(el, p, lang) {
+    el.dataset.lang = lang;
+    const body = el.querySelector('.para-body');
+    body.className = 'para-body ' + lang;
+    body.innerHTML = lang === 'en' ? p.en_html : p.zh_html;
+    // If a zh-float is open for this paragraph, update its content (show the opposite language)
+    if (zhFloats.has(p.id)) {
+      const rec = zhFloats.get(p.id);
+      const floatBody = rec.node.querySelector('.zh-float-body');
+      const floatLabel = rec.node.querySelector('.zh-label');
+      if (lang === 'zh') {
+        floatBody.innerHTML = p.en_html;
+        floatLabel.innerHTML = `${ui.parallel_label_source || 'Source text'}<span class="zh-ref">#${p.id}</span>`;
+      } else {
+        floatBody.innerHTML = p.zh_html;
+        floatLabel.innerHTML = `${ui.parallel_label_target || 'Translation'}<span class="zh-ref">#${p.id}</span>`;
+      }
+    }
+  }
+
+  /* ============ Global language toggle ============ */
+  document.querySelectorAll('.seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      const lang = b.dataset.lang;
+      allParas.forEach(({ el, data: p }) => {
+        applyParaLang(el, p, lang);
+        const rb = el.querySelector('.rail-lang');
+        if (rb) {
+          rb.textContent = lang === 'source' ? (ui.rail_lang_to_target || '译') : (ui.rail_lang_to_source || 'EN');
+          rb.classList.toggle('active', lang === 'zh');
+        }
+      });
+      document.querySelectorAll('.img-caption').forEach(c => {
+        c.textContent = lang === 'zh' ? c.dataset.zh : c.dataset.en;
+      });
+    });
+  });
+
+  /* ============ Parallel translation — persistent floating bubbles ============ */
+  const zhFloats = new Map(); // paraId -> { node, trigger }
+
+  function toggleZhFloat(p, paraEl, triggerBtn, rail) {
+    if (zhFloats.has(p.id)) {
+      closeZhFloat(p.id);
+      return;
+    }
+    const curLang = paraEl.dataset.lang || 'en';
+    const showHtml = curLang === 'zh' ? p.en_html : p.zh_html;
+    const labelText = curLang === 'target' ? (ui.parallel_label_source || 'Source text') : (ui.parallel_label_target || 'Translation');
+
+    const node = document.createElement('div');
+    node.className = 'zh-float';
+    node.dataset.paraId = p.id;
+    node.innerHTML = `
+      <div class="zh-float-head">
+        <div class="zh-label">${labelText}<span class="zh-ref">#${p.id}</span></div>
+        <button class="zh-float-close" aria-label="Close">×</button>
+      </div>
+      <div class="zh-float-body">${showHtml}</div>
+    `;
+
+    // Position: fixed, floating over the left margin area — never affects layout
+    document.body.appendChild(node);
+    node.style.position = 'fixed';
+    const paraRect = paraEl.getBoundingClientRect();
+    const innerEl = document.querySelector('.reader-inner');
+    const innerRect = innerEl.getBoundingClientRect();
+    // Bubble width = fill from window left (12px margin) to content left edge (minus gap)
+    const maxW = Math.max(innerRect.left - 24, 200);
+    node.style.width = Math.min(maxW, 440) + 'px';
+    node.style.left = '12px';
+    node.style.top = Math.max(60, Math.min(paraRect.top, window.innerHeight - 200)) + 'px';
+
+    node.querySelector('.zh-float-close').addEventListener('click', () => closeZhFloat(p.id));
+    makeDraggable(node, node.querySelector('.zh-float-head'));
+
+    triggerBtn.classList.add('active');
+    rail.classList.add('has-active');
+    zhFloats.set(p.id, { node, trigger: triggerBtn, rail, paraEl, data: p });
+  }
+  function closeZhFloat(paraId) {
+    const rec = zhFloats.get(paraId);
+    if (!rec) return;
+    rec.node.remove();
+    rec.trigger.classList.remove('active');
+    // rail "has-active" state: check if any other rail child is still active
+    const anyActive = rec.rail.querySelector('.rail-btn.active');
+    if (!anyActive) rec.rail.classList.remove('has-active');
+    zhFloats.delete(paraId);
+  }
+
+  function makeDraggable(el, handle) {
+    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    handle.addEventListener('mousedown', (e) => {
+      dragging = true;
+      sx = e.clientX; sy = e.clientY;
+      ox = parseFloat(el.style.left) || 0;
+      oy = parseFloat(el.style.top) || 0;
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      let nx = ox + (e.clientX - sx);
+      let ny = oy + (e.clientY - sy);
+      nx = Math.max(0, Math.min(nx, window.innerWidth - el.offsetWidth));
+      ny = Math.max(0, Math.min(ny, window.innerHeight - 40));
+      el.style.left = nx + 'px';
+      el.style.top = ny + 'px';
+      el.dataset.dragged = '1';
+    });
+    document.addEventListener('mouseup', () => {
+      if (dragging) { dragging = false; document.body.style.userSelect = ''; }
+    });
+    // Touch support (basic)
+    handle.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      dragging = true; sx = t.clientX; sy = t.clientY;
+      ox = parseFloat(el.style.left) || 0; oy = parseFloat(el.style.top) || 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!dragging) return;
+      const t = e.touches[0];
+      let nx = ox + (t.clientX - sx);
+      let ny = oy + (t.clientY - sy);
+      nx = Math.max(0, Math.min(nx, window.innerWidth - el.offsetWidth));
+      ny = Math.max(0, Math.min(ny, window.innerHeight - 40));
+      el.style.left = nx + 'px'; el.style.top = ny + 'px';
+    }, { passive: true });
+    document.addEventListener('touchend', () => { dragging = false; });
+  }
+
+  /* ============ Theme toggle ============ */
+  const themeBtn = document.getElementById('toggleTheme');
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    themeBtn.textContent = t === 'dark' ? '🌙' : '☀️';
+    try { localStorage.setItem('reader-theme', t); } catch(e) {}
+  }
+  const savedTheme = (() => { try { return localStorage.getItem('reader-theme'); } catch(e) { return null; } })();
+  if (savedTheme) applyTheme(savedTheme);
+  themeBtn.addEventListener('click', () => {
+    const cur = document.documentElement.dataset.theme || 'dark';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  });
+
+  /* ============ Explain panel ============ */
+  const shell = document.getElementById('shell');
+  const explainToggle = document.getElementById('toggleExplain');
+  const epClose = document.getElementById('epClose');
+  const epBody = document.getElementById('epBody');
+  let currentEx = null;
+  let currentIndicatorBtn = null;
+
+  function setExplainOpen(open) {
+    const panel = document.getElementById('explainPanel');
+    if (!open) {
+      // Clear any inline width from drag-resize so CSS width:0 can take effect
+      panel.style.width = '';
+    }
+    shell.classList.toggle('explain-open', open);
+    explainToggle.classList.toggle('active', open);
+    if (!open && currentIndicatorBtn) {
+      currentIndicatorBtn.classList.remove('pinned');
+      currentIndicatorBtn = null;
+    }
+  }
+  function showEmptyState() {
+    epBody.innerHTML = `
+      <div class="ep-empty">
+        <span class="ep-empty-icon">💬</span>
+        <div>${ui.explain_empty_line1 || 'Click 💬 on the right side of a paragraph'}</div>
+        <div>${ui.explain_empty_line2 || 'The explanation will appear here'}</div>
+      </div>
+    `;
+    currentEx = null;
+  }
+  function openExplain(exId, indicatorBtn) {
+    if (currentIndicatorBtn && currentIndicatorBtn !== indicatorBtn) {
+      currentIndicatorBtn.classList.remove('pinned');
+    }
+    currentIndicatorBtn = indicatorBtn || null;
+    if (currentIndicatorBtn) currentIndicatorBtn.classList.add('pinned');
+
+    const ex = exById.get(exId);
+    if (!ex) return;
+    currentEx = exId;
+    epBody.innerHTML = '';
+    const blk = document.createElement('div');
+    blk.className = 'ex-block';
+    blk.innerHTML = `
+      <div class="ex-title">${ex.title}</div>
+      <div class="ex-body-text">${ex.body}</div>
+      <div class="ex-anchor">↳ <a href="#${ex.after_id}" data-anchor="${ex.after_id}">${ex.after_id}</a></div>
+    `;
+    epBody.appendChild(blk);
+    // Anchor click -> scroll reader
+    blk.querySelector('.ex-anchor a').addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = document.getElementById(ex.after_id);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.style.transition = 'background-color .4s';
+        target.style.backgroundColor = 'rgba(99,230,190,0.1)';
+        setTimeout(() => { target.style.backgroundColor = ''; }, 1600);
+      }
+    });
+    setExplainOpen(true);
+    epBody.scrollTop = 0;
+  }
+  explainToggle.addEventListener('click', () => {
+    const open = !shell.classList.contains('explain-open');
+    setExplainOpen(open);
+    if (open && !currentEx) showEmptyState();
+  });
+  epClose.addEventListener('click', () => setExplainOpen(false));
+  showEmptyState();
+
+  /* ============ Explain panel: drag-to-resize ============ */
+  const epResize = document.getElementById('epResize');
+  const epPanel = document.getElementById('explainPanel');
+  let epDragging = false;
+
+  epResize.addEventListener('mousedown', (e) => {
+    epDragging = true;
+    epResize.classList.add('dragging');
+    // Disable transition during drag for smooth feel
+    epPanel.style.transition = 'none';
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!epDragging) return;
+    const newWidth = window.innerWidth - e.clientX;
+    const clamped = Math.max(260, Math.min(newWidth, window.innerWidth * 0.6));
+    epPanel.style.width = clamped + 'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (epDragging) {
+      epDragging = false;
+      epResize.classList.remove('dragging');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      // Re-enable transition
+      epPanel.style.transition = '';
+    }
+  });
+
+  /* ============ Bubbles: term + link ============ */
+  const termBubble = document.getElementById('termBubble');
+  const linkBubble = document.getElementById('linkBubble');
+  let activeTermEl = null;
+  let activeLinkEl = null;
+
+  function positionBubble(bubble, anchorEl) {
+    bubble.style.visibility = 'hidden';
+    bubble.classList.add('visible');
+    const rect = anchorEl.getBoundingClientRect();
+    const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+    let left = rect.left + rect.width / 2 - bw / 2;
+    let top = rect.bottom + 8;
+    left = Math.max(10, Math.min(left, window.innerWidth - bw - 10));
+    if (top + bh > window.innerHeight - 10) {
+      top = rect.top - bh - 8;
+      if (top < 10) top = 10;
+    }
+    bubble.style.left = left + 'px';
+    bubble.style.top = top + 'px';
+    bubble.style.visibility = 'visible';
+  }
+
+  // Find enclosing <a> element for a given element (if any ancestor is link within the reader)
+  function enclosingLink(el) {
+    return el.closest('a[href]');
+  }
+
+  function showTermBubble(termEl) {
+    const key = termEl.dataset.term;
+    const entry = data.glossary[key];
+    if (!entry) return;
+    hideLinkBubble();
+    if (activeTermEl && activeTermEl !== termEl) activeTermEl.classList.remove('active');
+    activeTermEl = termEl;
+    termEl.classList.add('active');
+
+    // Is this term also inside a link?
+    const link = enclosingLink(termEl);
+    const linkHtml = link ? `
+      <div class="tb-link-divider"></div>
+      <div class="tb-link-row">
+        <div class="tb-link-label">${ui.link_label || "🔗 Link"}</div>
+        <a class="tb-link-go" href="${escapeAttr(link.href)}" target="_blank" rel="noopener">${escapeHtml(link.href)}</a>
+        <div class="tb-link-hint">${ui.link_hint || "Click link to open"} · <span class="tb-kbd">Cmd/Ctrl</span> + 点击 在新标签打开</div>
+      </div>` : '';
+
+    termBubble.innerHTML = `
+      <button class="tb-close" aria-label="Close">×</button>
+      <div class="tb-term">${escapeHtml(key)}</div>
+      <div class="tb-full">${escapeHtml(entry.full)}</div>
+      <div class="tb-trans">${escapeHtml(entry.translate)}</div>
+      <div class="tb-section">
+        <div class="tb-label">${ui.term_label_meaning || "Meaning"}</div>
+        <div class="tb-text">${entry.meaning}</div>
+      </div>
+      <div class="tb-section">
+        <div class="tb-label">${ui.term_label_context || "In this article"}</div>
+        <div class="tb-text">${entry.context}</div>
+      </div>
+      ${linkHtml}
+    `;
+    termBubble.querySelector('.tb-close').addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideTermBubble();
+    });
+    // The jump link inside bubble — let default navigation proceed
+    const jumpLink = termBubble.querySelector('a.tb-link-go');
+    if (jumpLink) {
+      jumpLink.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // allow default
+        hideTermBubble();
+      });
+    }
+    positionBubble(termBubble, termEl);
+  }
+  function hideTermBubble() {
+    termBubble.classList.remove('visible');
+    if (activeTermEl) { activeTermEl.classList.remove('active'); activeTermEl = null; }
+  }
+
+  function showLinkBubble(linkEl) {
+    hideTermBubble();
+    activeLinkEl = linkEl;
+    linkEl.classList.add('confirm');
+    linkBubble.innerHTML = `
+      <button class="tb-close" aria-label="Close">×</button>
+      <div class="lb-hint">${ui.link_label || "🔗 External link"}</div>
+      <a class="lb-url" href="${escapeAttr(linkEl.href)}" target="_blank" rel="noopener">${escapeHtml(linkEl.href)}</a>
+      <div class="lb-action">${ui.link_hint || "Click link to open"} · <span class="tb-kbd">Cmd/Ctrl</span> + 点击 在新标签打开</div>
+    `;
+    linkBubble.querySelector('.tb-close').addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideLinkBubble();
+    });
+    linkBubble.querySelector('a.lb-url').addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideLinkBubble();
+      // allow default
+    });
+    positionBubble(linkBubble, linkEl);
+  }
+  function hideLinkBubble() {
+    linkBubble.classList.remove('visible');
+    if (activeLinkEl) { activeLinkEl.classList.remove('confirm'); activeLinkEl = null; }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function escapeAttr(s) { return escapeHtml(s); }
+
+  // Mark external links rendered inside content
+  function markExternalLinks() {
+    document.querySelectorAll('main a[href^="http"], .hero a[href^="http"]').forEach(a => {
+      if (!a.classList.contains('external')) a.classList.add('external');
+    });
+  }
+  markExternalLinks();
+
+  // === Global click handler ===
+  document.addEventListener('click', (e) => {
+    // Let clicks inside any floating bubble behave naturally (including jump links)
+    if (e.target.closest('.bubble') || e.target.closest('.zh-float')) {
+      return;
+    }
+    // Term click (priority over link)
+    const termEl = e.target.closest('[data-term]');
+    if (termEl) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeTermEl === termEl && termBubble.classList.contains('visible')) {
+        hideTermBubble();
+      } else {
+        showTermBubble(termEl);
+      }
+      return;
+    }
+    // Link click — show bubble, DO NOT navigate automatically
+    const linkEl = e.target.closest('a.external');
+    if (linkEl) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeLinkEl === linkEl && linkBubble.classList.contains('visible')) {
+        hideLinkBubble();
+      } else {
+        showLinkBubble(linkEl);
+      }
+      return;
+    }
+    // Click outside — close bubbles
+    hideTermBubble();
+    hideLinkBubble();
+  });
+
+  // Close on ESC, scroll, resize
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      hideTermBubble();
+      hideLinkBubble();
+      if (document.getElementById('lightbox').classList.contains('open')) {
+        closeLightbox();
+      } else {
+        setExplainOpen(false);
+      }
+    }
+  });
+  document.getElementById('shell').addEventListener('scroll', () => {
+    hideTermBubble();
+    hideLinkBubble();
+  }, { passive: true });
+  window.addEventListener('resize', () => { hideTermBubble(); hideLinkBubble(); });
+
+  /* ============ Image lightbox (with in-memory cache) ============ */
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  // Keep strong references to full-size Image objects so GC never drops them
+  // and the browser's memory cache serves them instantly on re-open.
+  const imgCache = new Map(); // src -> HTMLImageElement
+
+  function cacheImage(src) {
+    if (!src || imgCache.has(src)) return imgCache.get(src);
+    const im = new Image();
+    im.src = src;
+    imgCache.set(src, im);
+    return im;
+  }
+  // Preload all article images once on first paint
+  document.querySelectorAll('img.article-img').forEach(i => cacheImage(i.src));
+
+  function openLightbox(src, alt) {
+    cacheImage(src); // ensure cached
+    // Only assign if changed — avoids re-trigger of load
+    if (lightboxImg.getAttribute('src') !== src) {
+      lightboxImg.src = src;
+    }
+    lightboxImg.alt = alt || '';
+    lightbox.classList.add('open');
+  }
+  function closeLightbox() {
+    lightbox.classList.remove('open');
+    // Do NOT clear lightboxImg.src — keep the decoded bitmap cached in the element
+  }
+  document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', (e) => {
+    // click on backdrop (not the img itself) closes
+    if (e.target === lightbox) closeLightbox();
+  });
+  // Delegate: click on article image opens lightbox
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest('img.article-img');
+    if (img) {
+      e.preventDefault();
+      e.stopPropagation();
+      openLightbox(img.src, img.alt);
+    }
+  }, true); // capture phase: run before global click handler
+})();
+</script>
+</body>
+</html>
