@@ -730,8 +730,8 @@ a.external.confirm { background: rgba(122,167,255,.12); border-radius: 2px; padd
     </div>
     <div class="toolbar-right">
       <div class="seg-control" role="tablist" aria-label="Language">
-        <button class="seg-btn active" data-lang="source" id="btnSource"></button>
-        <button class="seg-btn" data-lang="target" id="btnTarget"></button>
+        <button class="seg-btn active" data-lang="en" id="btnSource"></button>
+        <button class="seg-btn" data-lang="zh" id="btnTarget"></button>
       </div>
       <button class="tb-icon" id="toggleTheme" title="Toggle theme" aria-label="Toggle theme">🌙</button>
       <button class="tb-toggle" id="toggleExplain" title="Toggle explanation panel">
@@ -942,10 +942,10 @@ a.external.confirm { background: rgba(122,167,255,.12); border-radius: 2px; padd
     div.className = 'para';
     div.id = p.id;
     if (p.type === 'tldr') div.classList.add('tldr');
-    div.dataset.lang = 'source';
+    div.dataset.lang = 'en';
 
     const body = document.createElement('div');
-    body.className = 'para-body source';
+    body.className = 'para-body en';
     body.innerHTML = p.en_html;
     div.appendChild(body);
 
@@ -963,7 +963,7 @@ a.external.confirm { background: rgba(122,167,255,.12); border-radius: 2px; padd
       e.stopPropagation();
       const next = div.dataset.lang === 'en' ? 'zh' : 'en';
       applyParaLang(div, p, next);
-      langBtn.textContent = next === 'source' ? (ui.rail_lang_to_target || '译') : (ui.rail_lang_to_source || 'EN');
+      langBtn.textContent = next === 'en' ? (ui.rail_lang_to_target || '译') : (ui.rail_lang_to_source || 'EN');
       langBtn.classList.toggle('active', next === 'zh');
     });
     rail.appendChild(langBtn);
@@ -1037,7 +1037,7 @@ a.external.confirm { background: rgba(122,167,255,.12); border-radius: 2px; padd
         applyParaLang(el, p, lang);
         const rb = el.querySelector('.rail-lang');
         if (rb) {
-          rb.textContent = lang === 'source' ? (ui.rail_lang_to_target || '译') : (ui.rail_lang_to_source || 'EN');
+          rb.textContent = lang === 'en' ? (ui.rail_lang_to_target || '译') : (ui.rail_lang_to_source || 'EN');
           rb.classList.toggle('active', lang === 'zh');
         }
       });
@@ -1057,7 +1057,7 @@ a.external.confirm { background: rgba(122,167,255,.12); border-radius: 2px; padd
     }
     const curLang = paraEl.dataset.lang || 'en';
     const showHtml = curLang === 'zh' ? p.en_html : p.zh_html;
-    const labelText = curLang === 'target' ? (ui.parallel_label_source || 'Source text') : (ui.parallel_label_target || 'Translation');
+    const labelText = curLang === 'zh' ? (ui.parallel_label_source || 'Source text') : (ui.parallel_label_target || 'Translation');
 
     const node = document.createElement('div');
     node.className = 'zh-float';

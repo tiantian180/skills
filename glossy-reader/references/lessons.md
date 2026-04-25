@@ -64,3 +64,16 @@ node -e "global.window={}; require('./data.js'); require('./data-sections.js'); 
 - 给 `<script>` 标签带 `?v=N` 版本戳
 - 每次更新数据文件后递增版本号
 - 告知用户 Cmd+Shift+R 强制刷新
+
+## 模板 source/target vs en/zh 命名不一致（P1 级，已修复）
+
+**问题**：模板中段落初始化使用 `'source'`/`'target'` 作为语言标识（`div.dataset.lang = 'source'`、`body.className = 'para-body source'`、toolbar `data-lang="source"`），但 CSS 英文字体规则写的是 `.para-body.en`，切换逻辑判断的也是 `=== 'en'` / `=== 'zh'`。
+
+**表现**：页面初始加载时英文段落没有衬线字体（CSS `.para-body.source` 不存在），必须先点一次语言切换按钮才能触发 `applyParaLang` 将类设为 `para-body en`，字体才正确。之后切换才正常。
+
+**修复**：将模板中所有 6 处 `'source'`/`'target'` 统一为 `'en'`/`'zh'`：
+1. toolbar `data-lang="source"` → `"en"`，`data-lang="target"` → `"zh"`
+2. `div.dataset.lang = 'source'` → `'en'`
+3. `body.className = 'para-body source'` → `'para-body en'`
+4. 两处 rail 按钮文案判断 `=== 'source'` → `=== 'en'`
+5. parallel translation 标签判断 `=== 'target'` → `=== 'zh'`
